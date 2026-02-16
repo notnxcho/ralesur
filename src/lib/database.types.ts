@@ -88,6 +88,7 @@ export type Database = {
           client_id: string
           created_at: string
           date: string
+          file_path: string | null
           franchisee_id: string
           id: string
         }
@@ -95,6 +96,7 @@ export type Database = {
           client_id: string
           created_at?: string
           date?: string
+          file_path?: string | null
           franchisee_id: string
           id?: string
         }
@@ -102,6 +104,7 @@ export type Database = {
           client_id?: string
           created_at?: string
           date?: string
+          file_path?: string | null
           franchisee_id?: string
           id?: string
         }

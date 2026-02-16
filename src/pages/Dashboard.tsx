@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { useAuth } from "@/hooks/useAuth"
 import { useMyClients } from "@/hooks/useClients"
-import { useInvoices } from "@/hooks/useInvoices"
+import { useInvoices, useInvoiceFileUrl } from "@/hooks/useInvoices"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -17,7 +17,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Badge } from "@/components/ui/badge"
 import { formatRut } from "@/lib/rut"
 import { formatDate, formatCLP } from "@/lib/format"
-import { Users, FileText } from "lucide-react"
+import { Users, FileText, Paperclip } from "lucide-react"
 
 export default function Dashboard() {
   const { user } = useAuth()
@@ -26,6 +26,7 @@ export default function Dashboard() {
   const [invoiceFilter, setInvoiceFilter] = useState("")
   const [dateFrom, setDateFrom] = useState("")
   const [dateTo, setDateTo] = useState("")
+  const { getUrl } = useInvoiceFileUrl()
   const { invoices, loading: invoicesLoading } = useInvoices(user?.id, {
     dateFrom: dateFrom || undefined,
     dateTo: dateTo || undefined,
@@ -188,6 +189,7 @@ export default function Dashboard() {
                     <TableHead>Cliente</TableHead>
                     <TableHead>RUT</TableHead>
                     <TableHead className="text-right">Total</TableHead>
+                    <TableHead className="w-10"></TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -209,6 +211,20 @@ export default function Dashboard() {
                         </TableCell>
                         <TableCell className="text-right font-medium">
                           {formatCLP(total)}
+                        </TableCell>
+                        <TableCell>
+                          {invoice.file_path && (
+                            <button
+                              type="button"
+                              className="text-muted-foreground hover:text-foreground"
+                              onClick={async () => {
+                                const url = await getUrl(invoice.file_path!)
+                                if (url) window.open(url, "_blank")
+                              }}
+                            >
+                              <Paperclip className="h-4 w-4" />
+                            </button>
+                          )}
                         </TableCell>
                       </TableRow>
                     )

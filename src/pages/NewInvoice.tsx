@@ -12,7 +12,7 @@ import { Badge } from "@/components/ui/badge"
 import { toast } from "sonner"
 import { formatRut, validateRut, cleanRut } from "@/lib/rut"
 import { formatCLP } from "@/lib/format"
-import { Plus, Trash2, CheckCircle2 } from "lucide-react"
+import { Plus, Trash2, CheckCircle2, Paperclip, X } from "lucide-react"
 
 interface LineItem {
   concept: string
@@ -35,6 +35,7 @@ export default function NewInvoice() {
   const [existingClient, setExistingClient] = useState<ExistingClient | null>(null)
   const [checkingRut, setCheckingRut] = useState(false)
   const [date, setDate] = useState(() => new Date().toISOString().split("T")[0])
+  const [file, setFile] = useState<File | null>(null)
   const [lineItems, setLineItems] = useState<LineItem[]>([
     { concept: "", price: "" },
   ])
@@ -152,6 +153,7 @@ export default function NewInvoice() {
       franchiseeId: user.id,
       clientId,
       date,
+      file,
       lineItems: validItems.map((item) => ({
         concept: item.concept,
         price: parseFloat(item.price),
@@ -232,6 +234,39 @@ export default function NewInvoice() {
               onChange={(e) => setDate(e.target.value)}
               className="max-w-xs"
             />
+          </CardContent>
+        </Card>
+
+        {/* File attachment */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-lg">Archivo adjunto</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {file ? (
+              <div className="flex items-center gap-2 rounded-md border bg-muted px-3 py-2 text-sm">
+                <Paperclip className="h-4 w-4 text-muted-foreground" />
+                <span className="flex-1 truncate">{file.name}</span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="h-6 w-6"
+                  onClick={() => setFile(null)}
+                >
+                  <X className="h-3 w-3" />
+                </Button>
+              </div>
+            ) : (
+              <Input
+                type="file"
+                accept=".pdf,.png,.jpg,.jpeg,.webp"
+                onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+              />
+            )}
+            <p className="mt-1 text-xs text-muted-foreground">
+              Opcional. PDF o imagen de la factura.
+            </p>
           </CardContent>
         </Card>
 

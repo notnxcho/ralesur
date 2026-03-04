@@ -9,154 +9,218 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
-      clients: {
+      organizations: {
         Row: {
+          id:         string
+          name:       string
+          rut:        string
+          address:    string | null
+          phone:      string | null
+          is_master:  boolean
           created_at: string
-          id: string
-          razon_social: string
-          rut: string
         }
         Insert: {
+          id?:        string
+          name:       string
+          rut:        string
+          address?:   string | null
+          phone?:     string | null
+          is_master?: boolean
           created_at?: string
-          id?: string
-          razon_social: string
-          rut: string
         }
         Update: {
+          id?:        string
+          name?:      string
+          rut?:       string
+          address?:   string | null
+          phone?:     string | null
+          is_master?: boolean
           created_at?: string
-          id?: string
-          razon_social?: string
-          rut?: string
         }
         Relationships: []
       }
-      franchisees: {
+      users: {
         Row: {
+          id:         string
+          org_id:     string
+          first_name: string
+          last_name:  string
+          email:      string
+          phone:      string | null
+          role:       'superadmin' | 'admin'
+          is_owner:   boolean
           created_at: string
-          email: string
-          id: string
-          name: string
-          role: string
         }
         Insert: {
+          id:         string
+          org_id:     string
+          first_name: string
+          last_name:  string
+          email:      string
+          phone?:     string | null
+          role?:      'superadmin' | 'admin'
+          is_owner?:  boolean
           created_at?: string
-          email: string
-          id: string
-          name: string
-          role?: string
         }
         Update: {
+          id?:        string
+          org_id?:    string
+          first_name?: string
+          last_name?:  string
+          email?:      string
+          phone?:      string | null
+          role?:       'superadmin' | 'admin'
+          is_owner?:   boolean
           created_at?: string
-          email?: string
-          id?: string
-          name?: string
-          role?: string
-        }
-        Relationships: []
-      }
-      invoice_line_items: {
-        Row: {
-          concept: string
-          id: string
-          invoice_id: string
-          price: number
-        }
-        Insert: {
-          concept: string
-          id?: string
-          invoice_id: string
-          price?: number
-        }
-        Update: {
-          concept?: string
-          id?: string
-          invoice_id?: string
-          price?: number
         }
         Relationships: [
           {
-            foreignKeyName: "invoice_line_items_invoice_id_fkey"
-            columns: ["invoice_id"]
+            foreignKeyName: "users_org_id_fkey"
+            columns: ["org_id"]
             isOneToOne: false
-            referencedRelation: "invoices"
+            referencedRelation: "organizations"
             referencedColumns: ["id"]
-          },
+          }
         ]
       }
-      invoices: {
+      clients: {
         Row: {
-          client_id: string
-          created_at: string
-          date: string
-          file_path: string | null
-          franchisee_id: string
-          id: string
+          id:              string
+          rut:             string
+          nombre_fantasia: string
+          created_at:      string
         }
         Insert: {
-          client_id: string
-          created_at?: string
-          date?: string
-          file_path?: string | null
-          franchisee_id: string
-          id?: string
+          id?:             string
+          rut:             string
+          nombre_fantasia: string
+          created_at?:     string
         }
         Update: {
-          client_id?: string
-          created_at?: string
-          date?: string
-          file_path?: string | null
-          franchisee_id?: string
-          id?: string
+          id?:              string
+          rut?:             string
+          nombre_fantasia?: string
+          created_at?:      string
+        }
+        Relationships: []
+      }
+      sales: {
+        Row: {
+          id:           string
+          org_id:       string
+          client_id:    string
+          billing_date: string
+          amount:       number
+          currency:     '$' | 'USD'
+          created_at:   string
+        }
+        Insert: {
+          id?:          string
+          org_id:       string
+          client_id:    string
+          billing_date: string
+          amount:       number
+          currency:     '$' | 'USD'
+          created_at?:  string
+        }
+        Update: {
+          id?:           string
+          org_id?:       string
+          client_id?:    string
+          billing_date?: string
+          amount?:       number
+          currency?:     '$' | 'USD'
+          created_at?:   string
         }
         Relationships: [
           {
-            foreignKeyName: "invoices_client_id_fkey"
-            columns: ["client_id"]
+            foreignKeyName: "sales_org_id_fkey"
+            columns: ["org_id"]
             isOneToOne: false
-            referencedRelation: "client_ownership"
-            referencedColumns: ["client_id"]
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "invoices_client_id_fkey"
+            foreignKeyName: "sales_client_id_fkey"
             columns: ["client_id"]
             isOneToOne: false
             referencedRelation: "clients"
             referencedColumns: ["id"]
-          },
+          }
+        ]
+      }
+      month_status: {
+        Row: {
+          id:         string
+          org_id:     string
+          year:       number
+          month:      number
+          status:     'pendiente' | 'procesando' | 'pago'
+          note:       string | null
+          created_at: string
+        }
+        Insert: {
+          id?:        string
+          org_id:     string
+          year:       number
+          month:      number
+          status?:    'pendiente' | 'procesando' | 'pago'
+          note?:      string | null
+          created_at?: string
+        }
+        Update: {
+          id?:        string
+          org_id?:    string
+          year?:      number
+          month?:     number
+          status?:    'pendiente' | 'procesando' | 'pago'
+          note?:      string | null
+          created_at?: string
+        }
+        Relationships: [
           {
-            foreignKeyName: "invoices_franchisee_id_fkey"
-            columns: ["franchisee_id"]
+            foreignKeyName: "month_status_org_id_fkey"
+            columns: ["org_id"]
             isOneToOne: false
-            referencedRelation: "client_ownership"
-            referencedColumns: ["franchisee_id"]
-          },
-          {
-            foreignKeyName: "invoices_franchisee_id_fkey"
-            columns: ["franchisee_id"]
-            isOneToOne: false
-            referencedRelation: "franchisees"
+            referencedRelation: "organizations"
             referencedColumns: ["id"]
-          },
+          }
         ]
       }
     }
     Views: {
       client_ownership: {
         Row: {
-          client_id: string | null
-          franchisee_id: string | null
-          franchisee_name: string | null
-          is_active: boolean | null
-          last_invoice_date: string | null
-          razon_social: string | null
-          rut: string | null
+          client_id:         string | null
+          rut:               string | null
+          nombre_fantasia:   string | null
+          org_id:            string | null
+          org_name:          string | null
+          last_billing_date: string | null
+          is_active:         boolean | null
+        }
+        Relationships: []
+      }
+      org_month_summary: {
+        Row: {
+          org_id:          string | null
+          org_name:        string | null
+          year:            number | null
+          month:           number | null
+          total_billed_uy: number | null
+          total_billed_usd: number | null
+          total_billed:    number | null
+          client_count:    number | null
+          royalties:       number | null
         }
         Relationships: []
       }
     }
     Functions: {
-      get_user_role: { Args: Record<string, never>; Returns: string }
-      is_superadmin: { Args: Record<string, never>; Returns: boolean }
+      get_user_org_id:   { Args: Record<string, never>; Returns: string }
+      get_user_role:     { Args: Record<string, never>; Returns: string }
+      is_superadmin:     { Args: Record<string, never>; Returns: boolean }
+      is_owner_in_org:   { Args: { target_org_id: string }; Returns: boolean }
     }
     Enums: {
       [_ in never]: never

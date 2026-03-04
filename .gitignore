@@ -25,3 +25,4 @@ dist-ssr
 
 .env.local
 .mcp.json
+supabase-setup.sql

@@ -6,24 +6,34 @@ import {
   LayoutDashboard,
   Search,
   FilePlus,
+  Upload,
+  Building2,
   Users,
+  Settings,
+  ShieldCheck,
   LogOut,
   Menu,
 } from "lucide-react"
 import { useState } from "react"
 
 export default function Layout() {
-  const { profile, isSuperadmin, signOut } = useAuth()
+  const { profile, org, isSuperadmin, isOwner, signOut } = useAuth()
   const location = useLocation()
   const [open, setOpen] = useState(false)
 
   const links = [
-    { to: "/", label: "Dashboard", icon: LayoutDashboard },
-    { to: "/invoices/new", label: "Registrar Factura", icon: FilePlus },
-    { to: "/search", label: "Buscar Cliente", icon: Search },
-    ...(isSuperadmin
-      ? [{ to: "/franchisees", label: "Franquiciados", icon: Users }]
+    { to: "/",             label: "Dashboard",        icon: LayoutDashboard },
+    { to: "/sales/new",    label: "Registrar Venta",  icon: FilePlus },
+    { to: "/sales/upload", label: "Carga CSV",        icon: Upload },
+    { to: "/search",       label: "Buscar Cliente",   icon: Search },
+    { to: "/franchises",   label: "Franquicias",      icon: Building2 },
+    ...(isOwner || isSuperadmin
+      ? [{ to: "/org/users", label: "Gestión de Usuarios", icon: Users }]
       : []),
+    ...(isSuperadmin
+      ? [{ to: "/admin", label: "Panel Superadmin", icon: ShieldCheck }]
+      : []),
+    { to: "/settings", label: "Configuración", icon: Settings },
   ]
 
   const NavLinks = ({ onClick }: { onClick?: () => void }) => (
@@ -50,6 +60,15 @@ export default function Layout() {
     </nav>
   )
 
+  const UserInfo = () => (
+    <div>
+      <p className="text-sm font-medium truncate">
+        {profile?.first_name} {profile?.last_name}
+      </p>
+      <p className="text-xs text-muted-foreground truncate">{org?.name}</p>
+    </div>
+  )
+
   return (
     <div className="min-h-screen bg-background">
       {/* Desktop sidebar */}
@@ -57,9 +76,7 @@ export default function Layout() {
         <div className="flex h-full flex-col">
           <div className="border-b px-6 py-4">
             <h1 className="text-xl font-bold">Ralesur</h1>
-            <p className="text-xs text-muted-foreground truncate">
-              {profile?.name}
-            </p>
+            <UserInfo />
           </div>
           <div className="flex-1 overflow-auto px-3 py-4">
             <NavLinks />
@@ -89,9 +106,7 @@ export default function Layout() {
             <div className="flex h-full flex-col">
               <div className="border-b px-6 py-4">
                 <h1 className="text-xl font-bold">Ralesur</h1>
-                <p className="text-xs text-muted-foreground truncate">
-                  {profile?.name}
-                </p>
+                <UserInfo />
               </div>
               <div className="flex-1 overflow-auto px-3 py-4">
                 <NavLinks onClick={() => setOpen(false)} />

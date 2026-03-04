@@ -3,63 +3,52 @@ import { AuthProvider, useAuth } from "@/hooks/useAuth"
 import { Toaster } from "@/components/ui/sonner"
 import Layout from "@/components/Layout"
 import Login from "@/pages/Login"
+import ForgotPassword from "@/pages/ForgotPassword"
 import Dashboard from "@/pages/Dashboard"
-import NewInvoice from "@/pages/NewInvoice"
+import SaleNew from "@/pages/SaleNew"
+import SaleUpload from "@/pages/SaleUpload"
 import ClientSearch from "@/pages/ClientSearch"
-import Franchisees from "@/pages/Franchisees"
+import FranchiseSearch from "@/pages/FranchiseSearch"
+import OrgUsers from "@/pages/OrgUsers"
+import UserSettings from "@/pages/UserSettings"
+import Admin from "@/pages/Admin"
 import type { ReactNode } from "react"
 
-function ProtectedRoute({ children }: { children: ReactNode }) {
-  const { session, loading } = useAuth()
-
-  if (loading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
-      </div>
-    )
-  }
-
-  if (!session) {
-    return <Navigate to="/login" replace />
-  }
-
-  return <>{children}</>
-}
-
-function AdminRoute({ children }: { children: ReactNode }) {
-  const { isSuperadmin, loading } = useAuth()
-
-  if (loading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
-      </div>
-    )
-  }
-
-  if (!isSuperadmin) {
-    return <Navigate to="/" replace />
-  }
-
-  return <>{children}</>
+function Spinner() {
+  return (
+    <div className="flex min-h-screen items-center justify-center">
+      <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+    </div>
+  )
 }
 
 function PublicRoute({ children }: { children: ReactNode }) {
   const { session, loading } = useAuth()
+  if (loading) return <Spinner />
+  if (session) return <Navigate to="/" replace />
+  return <>{children}</>
+}
 
-  if (loading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
-      </div>
-    )
-  }
+function ProtectedRoute({ children }: { children: ReactNode }) {
+  const { session, loading } = useAuth()
+  if (loading) return <Spinner />
+  if (!session) return <Navigate to="/login" replace />
+  return <>{children}</>
+}
 
-  if (session) {
-    return <Navigate to="/" replace />
-  }
+function OwnerRoute({ children }: { children: ReactNode }) {
+  const { session, loading, isOwner, isSuperadmin } = useAuth()
+  if (loading) return <Spinner />
+  if (!session) return <Navigate to="/login" replace />
+  if (!isOwner && !isSuperadmin) return <Navigate to="/" replace />
+  return <>{children}</>
+}
 
+function SuperadminRoute({ children }: { children: ReactNode }) {
+  const { session, loading, isSuperadmin } = useAuth()
+  if (loading) return <Spinner />
+  if (!session) return <Navigate to="/login" replace />
+  if (!isSuperadmin) return <Navigate to="/" replace />
   return <>{children}</>
 }
 
@@ -70,11 +59,11 @@ function App() {
         <Routes>
           <Route
             path="/login"
-            element={
-              <PublicRoute>
-                <Login />
-              </PublicRoute>
-            }
+            element={<PublicRoute><Login /></PublicRoute>}
+          />
+          <Route
+            path="/forgot-password"
+            element={<PublicRoute><ForgotPassword /></PublicRoute>}
           />
           <Route
             element={
@@ -83,16 +72,19 @@ function App() {
               </ProtectedRoute>
             }
           >
-            <Route path="/" element={<Dashboard />} />
-            <Route path="/invoices/new" element={<NewInvoice />} />
-            <Route path="/search" element={<ClientSearch />} />
+            <Route path="/"              element={<Dashboard />} />
+            <Route path="/sales/new"     element={<SaleNew />} />
+            <Route path="/sales/upload"  element={<SaleUpload />} />
+            <Route path="/search"        element={<ClientSearch />} />
+            <Route path="/franchises"    element={<FranchiseSearch />} />
+            <Route path="/settings"      element={<UserSettings />} />
             <Route
-              path="/franchisees"
-              element={
-                <AdminRoute>
-                  <Franchisees />
-                </AdminRoute>
-              }
+              path="/org/users"
+              element={<OwnerRoute><OrgUsers /></OwnerRoute>}
+            />
+            <Route
+              path="/admin"
+              element={<SuperadminRoute><Admin /></SuperadminRoute>}
             />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

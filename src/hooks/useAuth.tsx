@@ -3,24 +3,30 @@ import type { Session, User } from "@supabase/supabase-js"
 import { supabase } from "@/lib/supabase"
 import type { Tables } from "@/lib/database.types"
 
-type Franchisee = Tables<"franchisees">
+type UserProfile = Tables<"users">
+type Organization = Tables<"organizations">
 
 interface AuthContextType {
-  session: Session | null
-  user: User | null
-  profile: Franchisee | null
-  loading: boolean
+  session:      Session | null
+  user:         User | null
+  profile:      UserProfile | null
+  org:          Organization | null
+  loading:      boolean
   isSuperadmin: boolean
-  signIn: (email: string, password: string) => Promise<{ error: Error | null }>
-  signOut: () => Promise<void>
+  isOwner:      boolean
+  signIn:         (email: string, password: string) => Promise<{ error: Error | null }>
+  signOut:        () => Promise<void>
+  resetPassword:  (email: string) => Promise<{ error: Error | null }>
+  updatePassword: (newPassword: string) => Promise<{ error: Error | null }>
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [session, setSession] = useState<Session | null>(null)
-  const [profile, setProfile] = useState<Franchisee | null>(null)
-  const [loading, setLoading] = useState(true)
+  const [session, setSession]   = useState<Session | null>(null)
+  const [profile, setProfile]   = useState<UserProfile | null>(null)
+  const [org, setOrg]           = useState<Organization | null>(null)
+  const [loading, setLoading]   = useState(true)
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
@@ -38,6 +44,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         fetchProfile(session.user.id)
       } else {
         setProfile(null)
+        setOrg(null)
         setLoading(false)
       }
     })
@@ -47,12 +54,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   async function fetchProfile(userId: string) {
     const { data } = await supabase
-      .from("franchisees")
-      .select("*")
+      .from("users")
+      .select("*, organizations(*)")
       .eq("id", userId)
       .single()
 
-    setProfile(data)
+    if (data) {
+      const { organizations: orgData, ...userProfile } = data as UserProfile & { organizations: Organization }
+      setProfile(userProfile)
+      setOrg(orgData ?? null)
+    } else {
+      setProfile(null)
+      setOrg(null)
+    }
     setLoading(false)
   }
 
@@ -65,6 +79,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await supabase.auth.signOut()
     setSession(null)
     setProfile(null)
+    setOrg(null)
+  }
+
+  async function resetPassword(email: string) {
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: `${window.location.origin}/settings`,
+    })
+    return { error: error as Error | null }
+  }
+
+  async function updatePassword(newPassword: string) {
+    const { error } = await supabase.auth.updateUser({ password: newPassword })
+    return { error: error as Error | null }
   }
 
   return (
@@ -73,10 +100,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         session,
         user: session?.user ?? null,
         profile,
+        org,
         loading,
         isSuperadmin: profile?.role === "superadmin",
+        isOwner:      profile?.is_owner ?? false,
         signIn,
         signOut,
+        resetPassword,
+        updatePassword,
       }}
     >
       {children}

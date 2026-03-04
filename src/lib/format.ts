@@ -9,10 +9,21 @@ export function formatDate(dateStr: string): string {
   }
 }
 
-export function formatCLP(amount: number): string {
-  return new Intl.NumberFormat("es-CL", {
-    style: "currency",
-    currency: "CLP",
+export function formatCurrency(amount: number, currency: "$" | "USD"): string {
+  if (currency === "USD") {
+    return `USD ${new Intl.NumberFormat("es-UY", {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 2,
+    }).format(amount)}`
+  }
+  // Pesos uruguayos
+  return `$ ${new Intl.NumberFormat("es-UY", {
     minimumFractionDigits: 0,
-  }).format(amount)
+    maximumFractionDigits: 0,
+  }).format(amount)}`
+}
+
+export function formatMonthLabel(year: number, month: number): string {
+  const date = new Date(year, month - 1, 1)
+  return format(date, "MMMM yyyy")
 }

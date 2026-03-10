@@ -15,6 +15,7 @@ import {
   Menu,
 } from "lucide-react"
 import { useState } from "react"
+import logoIso from "@/assets/logo-iso.png"
 
 export default function Layout() {
   const { profile, org, isSuperadmin, isOwner, signOut } = useAuth()
@@ -75,7 +76,10 @@ export default function Layout() {
       <aside className="fixed left-0 top-0 z-30 hidden h-screen w-64 border-r bg-card md:block">
         <div className="flex h-full flex-col">
           <div className="border-b px-6 py-4">
-            <h1 className="text-xl font-bold">Ralesur</h1>
+            <div className="flex items-center gap-2 mb-1">
+              <img src={logoIso} alt="MBE" className="h-8 w-8" />
+              <span className="text-lg font-bold">MBE</span>
+            </div>
             <UserInfo />
           </div>
           <div className="flex-1 overflow-auto px-3 py-4">
@@ -105,7 +109,10 @@ export default function Layout() {
           <SheetContent side="left" className="w-64 p-0">
             <div className="flex h-full flex-col">
               <div className="border-b px-6 py-4">
-                <h1 className="text-xl font-bold">Ralesur</h1>
+                <div className="flex items-center gap-2 mb-1">
+                  <img src={logoIso} alt="MBE" className="h-8 w-8" />
+                  <span className="text-lg font-bold">MBE</span>
+                </div>
                 <UserInfo />
               </div>
               <div className="flex-1 overflow-auto px-3 py-4">
@@ -124,7 +131,10 @@ export default function Layout() {
             </div>
           </SheetContent>
         </Sheet>
-        <h1 className="text-lg font-bold">Ralesur</h1>
+        <div className="flex items-center gap-2">
+          <img src={logoIso} alt="MBE" className="h-7 w-7" />
+          <span className="text-lg font-bold">MBE</span>
+        </div>
       </header>
 
       {/* Main content */}

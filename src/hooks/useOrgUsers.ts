@@ -3,7 +3,8 @@ import { createClient } from "@supabase/supabase-js"
 import { supabase } from "@/lib/supabase"
 import type { Tables } from "@/lib/database.types"
 
-type UserProfile = Tables<"users">
+type UserProfile  = Tables<"users">
+type Organization = Tables<"organizations">
 
 interface CreateUserData {
   first_name: string
@@ -19,7 +20,13 @@ interface UpdateUserData {
   phone?:      string
 }
 
-export function useOrgUsers(orgId: string | undefined) {
+// El rol no se elige: se hereda de la organización (también lo fuerza un trigger en la DB)
+export function roleForOrg(org: Pick<Organization, "is_master">): UserProfile["role"] {
+  return org.is_master ? "superadmin" : "admin"
+}
+
+export function useOrgUsers(org: Organization | null | undefined) {
+  const orgId = org?.id
   const [users, setUsers]     = useState<UserProfile[]>([])
   const [loading, setLoading]   = useState(true)
   const [submitting, setSubmitting] = useState(false)
@@ -38,8 +45,8 @@ export function useOrgUsers(orgId: string | undefined) {
 
   useEffect(() => { fetch() }, [fetch])
 
-  async function createUser(data: CreateUserData) {
-    if (!orgId) return { error: new Error("No org_id") }
+  async function createUser(data: CreateUserData): Promise<{ error: Error | null; needsEmailConfirmation?: boolean }> {
+    if (!org) return { error: new Error("No org_id") }
     setSubmitting(true)
 
     // Separate client to avoid replacing the current user's session
@@ -52,6 +59,7 @@ export function useOrgUsers(orgId: string | undefined) {
     const { data: authData, error: authError } = await tempClient.auth.signUp({
       email:    data.email,
       password: data.password,
+      options:  { emailRedirectTo: `${window.location.origin}/login` },
     })
 
     if (authError || !authData.user) {
@@ -59,14 +67,21 @@ export function useOrgUsers(orgId: string | undefined) {
       return { error: authError ?? new Error("Error al crear usuario") }
     }
 
+    // Con "Confirm email" activo, Supabase no da error si el email ya existe:
+    // devuelve un usuario falso sin identities
+    if (authData.user.identities?.length === 0) {
+      setSubmitting(false)
+      return { error: new Error("Ya existe una cuenta con ese email") }
+    }
+
     const { error: profileError } = await supabase.from("users").insert({
       id:         authData.user.id,
-      org_id:     orgId,
+      org_id:     org.id,
       first_name: data.first_name,
       last_name:  data.last_name,
       email:      data.email,
       phone:      data.phone ?? null,
-      role:       "admin",
+      role:       roleForOrg(org),
       is_owner:   false,
     })
 
@@ -75,7 +90,8 @@ export function useOrgUsers(orgId: string | undefined) {
     if (profileError) return { error: new Error(profileError.message) }
 
     await fetch()
-    return { error: null }
+    // Sin sesión = el proyecto exige confirmar el email antes de poder ingresar
+    return { error: null, needsEmailConfirmation: !authData.session }
   }
 
   async function updateUser(userId: string, data: UpdateUserData) {
@@ -89,36 +105,21 @@ export function useOrgUsers(orgId: string | undefined) {
     return { error }
   }
 
+  // Borra la cuenta de auth (y por cascade el perfil); el trigger reasigna el owner
   async function deleteUser(userId: string) {
     setSubmitting(true)
-    const { error } = await supabase
-      .from("users")
-      .delete()
-      .eq("id", userId)
+    const { error } = await supabase.rpc("delete_org_user", { target_user_id: userId })
     setSubmitting(false)
     if (!error) await fetch()
     return { error }
   }
 
-  async function transferOwnership(newOwnerId: string, currentOwnerId: string) {
+  async function transferOwnership(newOwnerId: string) {
     setSubmitting(true)
-    // First unset current owner
-    const { error: e1 } = await supabase
-      .from("users")
-      .update({ is_owner: false })
-      .eq("id", currentOwnerId)
-
-    if (e1) { setSubmitting(false); return { error: e1 } }
-
-    // Then set new owner
-    const { error: e2 } = await supabase
-      .from("users")
-      .update({ is_owner: true })
-      .eq("id", newOwnerId)
-
+    const { error } = await supabase.rpc("transfer_ownership", { new_owner_id: newOwnerId })
     setSubmitting(false)
-    if (!e2) await fetch()
-    return { error: e2 }
+    if (!error) await fetch()
+    return { error }
   }
 
   return { users, loading, submitting, refetch: fetch, createUser, updateUser, deleteUser, transferOwnership }

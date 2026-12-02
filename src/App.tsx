@@ -1,9 +1,10 @@
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom"
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom"
 import { AuthProvider, useAuth } from "@/hooks/useAuth"
 import { Toaster } from "@/components/ui/sonner"
 import Layout from "@/components/Layout"
 import Login from "@/pages/Login"
 import ForgotPassword from "@/pages/ForgotPassword"
+import ResetPassword from "@/pages/ResetPassword"
 import Dashboard from "@/pages/Dashboard"
 import SaleNew from "@/pages/SaleNew"
 import SaleUpload from "@/pages/SaleUpload"
@@ -20,6 +21,17 @@ function Spinner() {
       <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
     </div>
   )
+}
+
+// Si Supabase cae en otra URL (ej: Site URL) con un link de recuperación,
+// llevar igual al usuario a fijar su contraseña nueva
+function RecoveryRedirect() {
+  const { isRecovery } = useAuth()
+  const { pathname } = useLocation()
+  if (isRecovery && pathname !== "/reset-password") {
+    return <Navigate to="/reset-password" replace />
+  }
+  return null
 }
 
 function PublicRoute({ children }: { children: ReactNode }) {
@@ -56,6 +68,7 @@ function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
+        <RecoveryRedirect />
         <Routes>
           <Route
             path="/login"
@@ -65,6 +78,7 @@ function App() {
             path="/forgot-password"
             element={<PublicRoute><ForgotPassword /></PublicRoute>}
           />
+          <Route path="/reset-password" element={<ResetPassword />} />
           <Route
             element={
               <ProtectedRoute>

@@ -221,6 +221,8 @@ export type Database = {
       get_user_role:     { Args: Record<string, never>; Returns: string }
       is_superadmin:     { Args: Record<string, never>; Returns: boolean }
       is_owner_in_org:   { Args: { target_org_id: string }; Returns: boolean }
+      transfer_ownership: { Args: { new_owner_id: string }; Returns: undefined }
+      delete_org_user:    { Args: { target_user_id: string }; Returns: undefined }
     }
     Enums: {
       [_ in never]: never

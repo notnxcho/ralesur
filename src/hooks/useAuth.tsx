@@ -14,10 +14,13 @@ interface AuthContextType {
   loading:      boolean
   isSuperadmin: boolean
   isOwner:      boolean
+  isRecovery:   boolean
   signIn:         (email: string, password: string) => Promise<{ error: Error | null }>
   signOut:        () => Promise<void>
   resetPassword:  (email: string) => Promise<{ error: Error | null }>
   updatePassword: (newPassword: string) => Promise<{ error: Error | null }>
+  verifyRecoveryToken: (tokenHash: string) => Promise<{ error: Error | null }>
+  refreshProfile: () => Promise<void>
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
@@ -27,6 +30,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile]   = useState<UserProfile | null>(null)
   const [org, setOrg]           = useState<Organization | null>(null)
   const [loading, setLoading]   = useState(true)
+  // true mientras el usuario entró con un link de recuperación y no fijó contraseña nueva
+  const [isRecovery, setIsRecovery] = useState(false)
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
@@ -38,11 +43,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     })
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       setSession(session)
+      if (event === "PASSWORD_RECOVERY") setIsRecovery(true)
       if (session?.user) {
         fetchProfile(session.user.id)
       } else {
+        setIsRecovery(false)
         setProfile(null)
         setOrg(null)
         setLoading(false)
@@ -84,14 +91,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   async function resetPassword(email: string) {
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/settings`,
+      redirectTo: `${window.location.origin}/reset-password`,
     })
     return { error: error as Error | null }
   }
 
   async function updatePassword(newPassword: string) {
     const { error } = await supabase.auth.updateUser({ password: newPassword })
+    if (!error) setIsRecovery(false)
     return { error: error as Error | null }
+  }
+
+  // Para templates de email que usan {{ .TokenHash }} en vez de {{ .ConfirmationURL }}
+  async function verifyRecoveryToken(tokenHash: string) {
+    const { error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: "recovery" })
+    if (!error) setIsRecovery(true)
+    return { error: error as Error | null }
+  }
+
+  async function refreshProfile() {
+    if (session?.user) await fetchProfile(session.user.id)
   }
 
   return (
@@ -104,10 +123,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         loading,
         isSuperadmin: profile?.role === "superadmin",
         isOwner:      profile?.is_owner ?? false,
+        isRecovery,
         signIn,
         signOut,
         resetPassword,
         updatePassword,
+        verifyRecoveryToken,
+        refreshProfile,
       }}
     >
       {children}

@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect } from "react"
+import { Link } from "react-router-dom"
 import { createClient } from "@supabase/supabase-js"
 import { useOrganizations } from "@/hooks/useOrganizations"
 import { useAllOrgSummaries } from "@/hooks/useMonthStatus"
@@ -33,7 +34,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog"
 import { toast } from "sonner"
-import { Pencil, Plus, Search, Copy, Check, ShieldCheck, Building2, RefreshCw } from "lucide-react"
+import { Pencil, Plus, Search, Copy, Check, ShieldCheck, Building2, RefreshCw, Users } from "lucide-react"
 import { formatCurrency, formatMonthLabel } from "@/lib/format"
 import { formatRut, cleanRut } from "@/lib/rut"
 import type { Tables as DBTables } from "@/lib/database.types"
@@ -218,6 +219,12 @@ function OrgsTab() {
                 <CardDescription>Organización master · RUT {masterOrg.rut}</CardDescription>
               </div>
               <Badge className="ml-auto">Master</Badge>
+              <Button asChild variant="outline" size="sm" className="gap-2">
+                <Link to="/org/users">
+                  <Users className="h-4 w-4" />
+                  Usuarios
+                </Link>
+              </Button>
             </div>
           </CardHeader>
           <CardContent>
@@ -289,7 +296,7 @@ function OrgsTab() {
                   <TableHead>RUT</TableHead>
                   <TableHead>Owner</TableHead>
                   <TableHead>Dirección</TableHead>
-                  <TableHead className="w-16"></TableHead>
+                  <TableHead className="w-24"></TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -307,9 +314,16 @@ function OrgsTab() {
                       </TableCell>
                       <TableCell className="text-sm text-muted-foreground">{org.address ?? "-"}</TableCell>
                       <TableCell>
-                        <Button variant="ghost" size="icon" onClick={() => openEdit(org)}>
-                          <Pencil className="h-4 w-4" />
-                        </Button>
+                        <div className="flex justify-end gap-1">
+                          <Button asChild variant="ghost" size="icon" title="Gestionar usuarios">
+                            <Link to={`/org/users?org=${org.id}`}>
+                              <Users className="h-4 w-4" />
+                            </Link>
+                          </Button>
+                          <Button variant="ghost" size="icon" title="Editar" onClick={() => openEdit(org)}>
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                        </div>
                       </TableCell>
                     </TableRow>
                   )

@@ -1,6 +1,8 @@
 import { useState } from "react"
+import { useSearchParams } from "react-router-dom"
 import { useAuth } from "@/hooks/useAuth"
-import { useOrgUsers } from "@/hooks/useOrgUsers"
+import { useOrgUsers, roleForOrg } from "@/hooks/useOrgUsers"
+import { useOrganizations } from "@/hooks/useOrganizations"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -22,8 +24,15 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { toast } from "sonner"
-import { UserPlus, Pencil, Trash2, ArrowRightLeft } from "lucide-react"
+import { UserPlus, Pencil, Trash2, ArrowRightLeft, ShieldCheck, User } from "lucide-react"
 import type { Tables } from "@/lib/database.types"
 
 type UserProfile = Tables<"users">
@@ -45,9 +54,27 @@ const emptyForm: UserFormData = {
 }
 
 export default function OrgUsers() {
-  const { profile, org } = useAuth()
-  const { users, loading, submitting, createUser, updateUser, deleteUser, transferOwnership } =
-    useOrgUsers(org?.id)
+  const { profile, org: myOrg, isSuperadmin, refreshProfile } = useAuth()
+  const { orgs, loading: orgsLoading } = useOrganizations()
+  const [searchParams, setSearchParams] = useSearchParams()
+
+  // El superadmin puede gestionar los usuarios de cualquier org (?org=<id>);
+  // el owner, solo los de la suya
+  const requestedOrgId = isSuperadmin ? searchParams.get("org") : null
+  const org = requestedOrgId && requestedOrgId !== myOrg?.id
+    ? orgs.find(o => o.id === requestedOrgId) ?? null
+    : myOrg
+
+  const { users, loading: usersLoading, submitting, createUser, updateUser, deleteUser, transferOwnership } =
+    useOrgUsers(org)
+  const loading = usersLoading || (!!requestedOrgId && orgsLoading)
+
+  function selectOrg(id: string) {
+    setSearchParams(id === myOrg?.id ? {} : { org: id }, { replace: true })
+  }
+
+  const sortedOrgs = [...orgs].sort((a, b) => Number(b.is_master) - Number(a.is_master))
+  const role = org ? roleForOrg(org) : "admin"
 
   const [showCreate, setShowCreate]   = useState(false)
   const [editUser, setEditUser]       = useState<UserProfile | null>(null)
@@ -70,7 +97,7 @@ export default function OrgUsers() {
       toast.error("Completa todos los campos requeridos")
       return
     }
-    const { error } = await createUser({
+    const { error, needsEmailConfirmation } = await createUser({
       first_name: form.first_name,
       last_name:  form.last_name,
       email:      form.email,
@@ -79,6 +106,11 @@ export default function OrgUsers() {
     })
     if (error) {
       toast.error("Error al crear usuario", { description: error.message })
+    } else if (needsEmailConfirmation) {
+      toast.success("Usuario creado", {
+        description: `Se envió un email de confirmación a ${form.email}. Debe confirmarlo antes de poder ingresar.`,
+      })
+      setShowCreate(false)
     } else {
       toast.success("Usuario creado correctamente")
       setShowCreate(false)
@@ -112,19 +144,20 @@ export default function OrgUsers() {
   }
 
   async function handleTransfer() {
-    if (!transferTarget || !profile) return
-    const currentOwner = users.find(u => u.is_owner)
-    if (!currentOwner) return
-    const { error } = await transferOwnership(transferTarget.id, currentOwner.id)
+    if (!transferTarget) return
+    const { error } = await transferOwnership(transferTarget.id)
     if (error) {
       toast.error("Error al transferir ownership", { description: error.message })
     } else {
       toast.success(`Ownership transferido a ${transferTarget.first_name} ${transferTarget.last_name}`)
       setTransferTarget(null)
+      // Si el owner era yo, pierdo el permiso (OwnerRoute me saca de la página)
+      if (currentOwner?.id === profile?.id) await refreshProfile()
     }
   }
 
-  const canManage = profile?.is_owner || profile?.role === "superadmin"
+  const canManage    = profile?.is_owner || isSuperadmin
+  const currentOwner = users.find(u => u.is_owner)
 
   return (
     <div className="space-y-6">
@@ -133,13 +166,31 @@ export default function OrgUsers() {
           <h2 className="text-2xl font-bold tracking-tight">Gestión de Usuarios</h2>
           <p className="text-muted-foreground">{org?.name}</p>
         </div>
-        {canManage && (
+        {canManage && org && (
           <Button onClick={openCreate} className="gap-2">
             <UserPlus className="h-4 w-4" />
             Nuevo usuario
           </Button>
         )}
       </div>
+
+      {isSuperadmin && (
+        <div className="space-y-1.5">
+          <Label>Organización</Label>
+          <Select value={org?.id ?? ""} onValueChange={selectOrg}>
+            <SelectTrigger className="w-full sm:w-80">
+              <SelectValue placeholder="Elegí una organización" />
+            </SelectTrigger>
+            <SelectContent>
+              {sortedOrgs.map(o => (
+                <SelectItem key={o.id} value={o.id}>
+                  {o.name}{o.is_master ? " · Master" : ""}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      )}
 
       {loading ? (
         <div className="space-y-2">
@@ -183,7 +234,7 @@ export default function OrgUsers() {
                   {canManage && (
                     <TableCell>
                       <div className="flex justify-end gap-1">
-                        {profile?.is_owner && !u.is_owner && u.id !== profile.id && (
+                        {!u.is_owner && (
                           <Button
                             variant="ghost"
                             size="icon"
@@ -227,6 +278,24 @@ export default function OrgUsers() {
             <DialogTitle>Nuevo usuario</DialogTitle>
           </DialogHeader>
           <div className="space-y-3">
+            <div className="rounded-lg border bg-muted/50 p-3 space-y-1">
+              <div className="flex items-center gap-2 text-sm font-medium">
+                {role === "superadmin"
+                  ? <ShieldCheck className="h-4 w-4 text-primary" />
+                  : <User className="h-4 w-4 text-muted-foreground" />}
+                Nivel de acceso: {role === "superadmin" ? "Superadmin" : "Admin"}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {role === "superadmin"
+                  ? "Acceso total a la red: todas las franquicias, montos y panel superadmin."
+                  : `Registra ventas y ve el dashboard de ${org?.name}. No ve montos de otras franquicias.`}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                El nivel lo define la organización
+                {isSuperadmin ? " (cambiala en el selector para crear el usuario en otra)" : ""}.
+                Para hacerlo owner, transferile el ownership una vez creado.
+              </p>
+            </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label>Nombre *</Label>
@@ -301,7 +370,8 @@ export default function OrgUsers() {
             <span className="font-medium text-foreground">
               {deleteConfirm?.first_name} {deleteConfirm?.last_name}
             </span>
-            ? Esta acción no se puede deshacer.
+            ? Se borra también su cuenta de acceso. Esta acción no se puede deshacer.
+            {deleteConfirm?.is_owner && " El ownership pasará al usuario más antiguo de la organización."}
           </p>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDeleteConfirm(null)}>Cancelar</Button>
@@ -323,7 +393,12 @@ export default function OrgUsers() {
             <span className="font-medium text-foreground">
               {transferTarget?.first_name} {transferTarget?.last_name}
             </span>
-            ? Perderás los permisos de owner.
+            ?{" "}
+            {currentOwner?.id === profile?.id
+              ? "Perderás los permisos de owner."
+              : currentOwner
+                ? `${currentOwner.first_name} ${currentOwner.last_name} dejará de ser owner.`
+                : ""}
           </p>
           <DialogFooter>
             <Button variant="outline" onClick={() => setTransferTarget(null)}>Cancelar</Button>
